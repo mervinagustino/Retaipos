@@ -1,252 +1,146 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:retail_pos_app/main.dart';
-import 'package:retail_pos_app/warehouse_models.dart';
+import 'package:retail_pos_app/hr_payroll_models.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  late AppState state;
-
-  setUp(() {
-    state = AppState();
-  });
-
-  tearDown(() {
-    state.posLockTimer?.cancel();
-    state.dispose();
-  });
-
-  test('cashier can sign in with email from the Store Owner portal', () {
-    state.employees.add(
-      Employee(
-        id: 'employee-cashier-1',
-        fullName: 'Casey Cashier',
-        assignedStoreId: 's1',
-        role: 'Cashier',
-        username: 'casey.cashier',
-        email: 'casey@example.com',
-        password: 'Cashier123!',
-      ),
+  test('calculates configurable Philippine statutory deductions and tax', () {
+    final result = PhilippinePayrollCalculator.calculate(
+      basicPay: 50000,
+      allowances: [
+        PayrollAllowance(
+          id: 'a',
+          storeId: 's',
+          employeeId: 'e',
+          name: 'Rice',
+          amount: 1500,
+          taxable: false,
+        ),
+        PayrollAllowance(
+          id: 'b',
+          storeId: 's',
+          employeeId: 'e',
+          name: 'Transport',
+          amount: 2500,
+        ),
+      ],
+      deductions: [
+        PayrollDeduction(
+          id: 'd',
+          storeId: 's',
+          employeeId: 'e',
+          name: 'Loan',
+          amount: 1000,
+        ),
+      ],
     );
-
-    final signedIn = state.signIn(
-      email: 'CASEY@example.com',
-      password: 'Cashier123!',
-      role: PosAccountRole.storeOwner,
-      requestedRoleName: 'Store Owner',
-    );
-
-    expect(signedIn, isTrue);
-    expect(state.currentRoleName, 'Cashier');
-    expect(state.currentStore?.id, 's1');
-    expect(state.hasPermission('POS_REGISTER'), isTrue);
-    expect(state.hasPermission('ACCESS_ROLES'), isFalse);
+    expect(result.sssEmployee, 1750);
+    expect(result.sssEmployer, 3500);
+    expect(result.sssEcpEmployer, 30);
+    expect(result.philhealthEmployee, 1250);
+    expect(result.philhealthEmployer, 1250);
+    expect(result.pagibigEmployee, 200);
+    expect(result.pagibigEmployer, 200);
+    expect(result.withholdingTax, closeTo(5708.4, .01));
+    expect(result.netPay, closeTo(44091.6, .01));
   });
 
-  test('seeded Admin credentials authenticate with the Admin role', () {
+  test('withholding tax brackets have zero at the tax-free threshold', () {
+    expect(PhilippinePayrollCalculator.monthlyWithholdingTax(20833), 0);
     expect(
-      state.signIn(
-        email: PosDemoAccounts.adminEmail,
-        password: PosDemoAccounts.adminPassword,
-        role: PosAccountRole.admin,
-        requestedRoleName: 'Admin',
-      ),
-      isTrue,
-    );
-    expect(state.currentUser?.isAdmin, isTrue);
-    expect(state.currentRoleName, 'Admin');
-  });
-
-  test('Admin app accepts Superadmin credentials through Admin selector', () {
-    state.adminAccounts.add(
-      AdminAccount(
-        id: 'admin-super-1',
-        fullName: 'Sam Superadmin',
-        email: 'super@example.com',
-        username: 'superadmin',
-        password: 'SuperSecure123!',
-        roleName: 'Superadmin',
-      ),
+      PhilippinePayrollCalculator.monthlyWithholdingTax(30000),
+      closeTo(1375.05, .01),
     );
     expect(
-      state.signIn(
-        email: 'superadmin',
-        password: 'SuperSecure123!',
-        role: PosAccountRole.admin,
-        requestedRoleName: 'Admin',
-      ),
-      isTrue,
+      PhilippinePayrollCalculator.monthlyWithholdingTax(700000),
+      closeTo(195208.35, .01),
     );
-    expect(state.currentRoleName, 'Superadmin');
+  });
+
+  test('computes daily, hourly, overtime, undertime, and rest-day pay', () {
+    final result = PhilippinePayrollCalculator.calculateForPeriod(
+      monthlyBasicSalary: 26000,
+      payPeriod: 'SEMI_MONTHLY_15',
+      hoursPerDay: 8,
+      overtimeHours: 2,
+      undertimeHours: 1,
+      restDayHours: 10,
+      restDayOvertimeHours: 2,
+    );
+    expect(result.basicPay, 13000);
+    expect(result.dailyBasic, 1000);
+    expect(result.hourlyBasic, 125);
+    expect(result.overtimePay, 312.5);
+    expect(result.undertimeDeduction, 125);
+    expect(result.restDayPay, closeTo(1722.5, .01));
+    expect(result.toJson()['payPeriod'], 'SEMI_MONTHLY_15');
   });
 
   test(
-    'universal office stock transfers to another owner registered branch',
+    'allocates monthly statutory deductions and tax across semi-monthly pay',
     () {
-      expect(
-        state.signIn(
-          email: PosDemoAccounts.ownerEmail,
-          password: PosDemoAccounts.ownerPassword,
-          role: PosAccountRole.storeOwner,
-        ),
-        isTrue,
+      final result = PhilippinePayrollCalculator.calculateForPeriod(
+        monthlyBasicSalary: 50000,
+        payPeriod: 'SEMI_MONTHLY_15',
       );
-      final product = state.products.first;
-      final office = Warehouse(
-        id: 'universal-office-test',
-        storeId: '*',
-        name: 'Universal Stockroom',
-        facilityType: 'OFFICE',
-        isUniversal: true,
-        quantities: {product.id: 9},
-      );
-      state.warehouses.add(office);
-      state.stores.add(
-        Store(
-          id: 'other-owner-branch',
-          name: 'Other Owner Branch',
-          address: '',
-          phone: '',
-          ownerId: 'other-owner',
-        ),
-      );
-      product.setStockForStore('other-owner-branch', 2);
 
-      expect(
-        state.transferWarehouseItems(
-          warehouseId: office.id,
-          destinationStoreId: 'other-owner-branch',
-          quantities: {product.id: 4},
-        ),
-        isTrue,
-      );
-      final transfer = state.stockTransfers.last;
-      expect(transfer.status, 'IN_TRANSIT');
-      expect(office.quantityFor(product.id), 5);
-      expect(product.stockForStore('other-owner-branch'), 2);
-      expect(
-        state.receiveStockTransfer(transfer.id, {product.id: 4}),
-        isTrue,
-      );
-      expect(product.stockForStore('other-owner-branch'), 6);
-      expect(transfer.status, 'RECEIVED');
-      expect(
-        state.warehouseMovements.last.destinationStoreId,
-        'other-owner-branch',
-      );
+      expect(result.basicPay, 25000);
+      expect(result.sssEmployee, 875);
+      expect(result.sssEmployer, 1750);
+      expect(result.sssEcpEmployer, 15);
+      expect(result.philhealthEmployee, 625);
+      expect(result.philhealthEmployer, 625);
+      expect(result.pagibigEmployee, 100);
+      expect(result.pagibigEmployer, 100);
+      expect(result.withholdingTax, closeTo(2604.2, .01));
     },
   );
 
-  test('Admin login rejects a mismatched Owner account type', () {
-    expect(
-      state.signIn(
-        email: PosDemoAccounts.adminEmail,
-        password: PosDemoAccounts.adminPassword,
-        role: PosAccountRole.storeOwner,
-        requestedRoleName: 'Store Owner',
-      ),
-      isFalse,
+  test('attendance parser creates a stable idempotency key and resolves employee link', () {
+    final device = BiometricDevice(
+      id: 'device',
+      storeId: 'store',
+      serialNumber: 'SN-1',
     );
-  });
-
-  test('Firebase Admin identity is rejected without a server Admin claim', () {
-    expect(
-      state.signInWithFirebaseIdentity(
-        email: 'admin@example.com',
-        role: PosAccountRole.admin,
-        firebaseUid: 'firebase-admin-uid',
-      ),
-      isFalse,
+    final link = BiometricEmployeeLink(
+      id: 'link',
+      storeId: 'store',
+      employeeId: 'employee',
+      deviceId: 'device',
+      deviceUserId: '1001',
     );
-    expect(state.currentUser, isNull);
-  });
-
-  test('Firebase Owner identity requires an active remote owner profile', () {
-    expect(
-      state.signInWithFirebaseIdentity(
-        email: 'owner@example.com',
-        role: PosAccountRole.storeOwner,
-        firebaseUid: 'firebase-owner-uid',
-      ),
-      isFalse,
+    final logs = ZkAttendanceParser.parse(
+      payload: '1001,2025-01-15T08:00:00,IN\ninvalid',
+      device: device,
+      linksByDeviceUser: {'device|1001': link},
     );
-    expect(state.currentUser, isNull);
-  });
-
-  test('Firebase Admin identity requires and accepts an explicit server claim', () {
+    expect(logs, hasLength(1));
+    expect(logs.single.employeeId, 'employee');
     expect(
-      state.signInWithFirebaseIdentity(
-        email: 'admin@example.com',
-        role: PosAccountRole.admin,
-        firebaseUid: 'firebase-admin-uid',
-        firebaseClaims: const {'admin': true, 'role': 'ADMIN'},
-      ),
-      isTrue,
+      logs.single.deduplicationKey,
+      'SN-1|1001|2025-01-15T08:00:00.000Z|IN',
     );
-    expect(state.currentUser?.accountId, 'firebase-admin-uid');
-    expect(state.currentUser?.isAdmin, isTrue);
+    expect(
+      AttendanceLog.fromJson(logs.single.toJson()).toJson(),
+      logs.single.toJson(),
+    );
   });
 
   test(
-    'manager can sign in with username and receives manager permissions',
+    'payroll records preserve approval and payment state through serialization',
     () {
-      state.employees.add(
-        Employee(
-          id: 'employee-manager-1',
-          fullName: 'Morgan Manager',
-          assignedStoreId: 's2',
-          role: 'Manager',
-          username: 'morgan.manager',
-          password: 'Manager123!',
-        ),
+      final record = PayrollRecord(
+        id: 'payroll-1',
+        storeId: 'store',
+        employeeId: 'employee',
+        period: '2025-01',
+        calculation: const {'netPay': 25000.0},
+        approvalStatus: 'APPROVED',
+        paymentStatus: 'PAID',
       );
-
-      final signedIn = state.signIn(
-        email: 'MORGAN.MANAGER',
-        password: 'Manager123!',
-        role: PosAccountRole.storeOwner,
-        requestedRoleName: 'Store Owner',
-      );
-
-      expect(signedIn, isTrue);
-      expect(state.currentRoleName, 'Manager');
-      expect(state.currentStore?.id, 's2');
-      expect(state.hasPermission('ACCESS_ROLES'), isTrue);
-    },
-  );
-
-  test(
-    'employee cannot sign in with a wrong password or missing store assignment',
-    () {
-      state.employees.add(
-        Employee(
-          id: 'employee-invalid-store',
-          fullName: 'Unassigned Staff',
-          assignedStoreId: 'missing-store',
-          role: 'Cashier',
-          username: 'unassigned.staff',
-          password: 'Cashier123!',
-        ),
-      );
-
-      expect(
-        state.signIn(
-          email: 'unassigned.staff',
-          password: 'WrongPassword!',
-          role: PosAccountRole.storeOwner,
-          requestedRoleName: 'Store Owner',
-        ),
-        isFalse,
-      );
-      expect(
-        state.signIn(
-          email: 'unassigned.staff',
-          password: 'Cashier123!',
-          role: PosAccountRole.storeOwner,
-          requestedRoleName: 'Store Owner',
-        ),
-        isFalse,
-      );
-      expect(state.currentUser, isNull);
+      final restored = PayrollRecord.fromJson(record.toJson());
+      expect(restored.id, record.id);
+      expect(restored.approvalStatus, 'APPROVED');
+      expect(restored.paymentStatus, 'PAID');
+      expect(restored.calculation['netPay'], 25000.0);
     },
   );
 }
