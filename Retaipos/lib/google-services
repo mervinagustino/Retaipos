@@ -1,0 +1,86 @@
+{
+  "project_info": {
+    "project_number": "499921585649",
+    "project_id": "zirtechpos",
+    "storage_bucket": "zirtechpos.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:499921585649:android:abb2330bbaf2bf2d223050",
+        "android_client_info": {
+          "package_name": "com.retail.pos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjgu6-n3bk_-lsQ8LbLS9uD7YniUN1bI4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:499921585649:android:6ccbd61e007ce126223050",
+        "android_client_info": {
+          "package_name": "com.retailpos.admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjgu6-n3bk_-lsQ8LbLS9uD7YniUN1bI4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:499921585649:android:5b5c56a38429496e223050",
+        "android_client_info": {
+          "package_name": "com.retailpos.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjgu6-n3bk_-lsQ8LbLS9uD7YniUN1bI4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:499921585649:android:de09c48276742e4e223050",
+        "android_client_info": {
+          "package_name": "com.retailpos.owner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjgu6-n3bk_-lsQ8LbLS9uD7YniUN1bI4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
