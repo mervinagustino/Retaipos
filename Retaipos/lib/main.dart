@@ -51,7 +51,7 @@ class AppBuildConfig {
   );
   static const demoMode = bool.fromEnvironment(
     'DEMO_MODE',
-    defaultValue: false,
+    defaultValue: true,
   );
   static bool get isAdminApp => flavor == 'admin';
   static bool get isCustomerDisplayApp => flavor == 'customer';
