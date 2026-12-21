@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 105
     env:
-      ORG_GRADLE_PROJECT_firebaseEnabled: "false"
+      ORG_GRADLE_PROJECT_firebaseEnabled: "true"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
